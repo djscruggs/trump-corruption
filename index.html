@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Trump Corruption Web</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    background: #faf9f6;
+    font-family: system-ui, -apple-system, sans-serif;
+    color: #1a1a1a;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Title Bar ── */
+  #title-bar {
+    background: #1a1a1a;
+    color: #faf9f6;
+    padding: 14px 24px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-shrink: 0;
+    border-bottom: 3px solid #c0392b;
+  }
+  #title-bar h1 {
+    font-family: Georgia, serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  #title-bar .subtitle {
+    font-size: 0.82rem;
+    color: #aaa;
+    font-style: italic;
+  }
+  #title-bar .source-link {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: #888;
+  }
+  #title-bar .source-link a { color: #c0392b; text-decoration: none; }
+  #title-bar .source-link a:hover { text-decoration: underline; }
+
+  /* ── Main Layout ── */
+  #main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ── Left Pane: Article ── */
+  #article-pane {
+    width: 35%;
+    min-width: 300px;
+    border-right: 1px solid #e0ddd8;
+    overflow-y: auto;
+    padding: 24px 20px 40px;
+    background: #faf9f6;
+    scroll-behavior: smooth;
+    flex-shrink: 0;
+    align-self: stretch;
+  }
+
+  #article-content h2, #article-content h3 {
+    font-family: Georgia, serif;
+    color: #1a1a1a;
+    margin: 1.4em 0 0.5em;
+    line-height: 1.3;
+  }
+  #article-content h2 { font-size: 1.25rem; }
+  #article-content h3 { font-size: 1.05rem; border-top: 2px solid #e0ddd8; padding-top: 1em; }
+
+  #article-content p {
+    font-family: Georgia, serif;
+    font-size: 0.92rem;
+    line-height: 1.72;
+    color: #333;
+    margin-bottom: 1em;
+  }
+
+  #article-content blockquote {
+    border-left: 3px solid #c0392b;
+    padding: 8px 12px;
+    margin: 1em 0;
+    background: #f4f1ee;
+    border-radius: 0 4px 4px 0;
+  }
+  #article-content blockquote p {
+    font-size: 0.88rem;
+    color: #444;
+    font-style: italic;
+    margin: 0;
+  }
+
+  #article-content a {
+    color: #c0392b;
+    text-decoration: none;
+  }
+  #article-content a:hover { text-decoration: underline; }
+
+  /* Entity spans */
+  .entity-ref {
+    background: #fde8e8;
+    border-bottom: 1.5px solid #c0392b;
+    cursor: pointer;
+    border-radius: 2px;
+    padding: 0 1px;
+    transition: background 0.2s;
+  }
+  .entity-ref:hover {
+    background: #f9c5c5;
+  }
+  .entity-ref.highlighted {
+    background: #f9c5c5;
+    border-bottom-color: #922b21;
+    font-weight: 600;
+  }
+  .entity-ref.pulse-highlight {
+    animation: entityPulse 1.5s ease-out;
+  }
+  @keyframes entityPulse {
+    0% { background: #f9c5c5; }
+    50% { background: #f4a29e; }
+    100% { background: #fde8e8; }
+  }
+
+  /* ── Center Pane: Graph ── */
+  #graph-pane {
+    width: 40%;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #e0ddd8;
+    background: #faf9f6;
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+    align-self: stretch;
+  }
+
+  #graph-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 12px;
+    background: #f4f1ee;
+    border-bottom: 1px solid #e0ddd8;
+    flex-shrink: 0;
+    align-items: center;
+  }
+  #graph-controls .label {
+    font-size: 0.72rem;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-right: 4px;
+  }
+
+  .filter-btn {
+    background: #fff;
+    border: 1.5px solid #ccc;
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-family: system-ui, sans-serif;
+    color: #444;
+    transition: all 0.15s;
+  }
+  .filter-btn:hover { border-color: #888; color: #111; }
+  .filter-btn.active {
+    background: #1a1a1a;
+    border-color: #1a1a1a;
+    color: #fff;
+  }
+  .filter-btn.type-people.active { background: #4a6fa5; border-color: #4a6fa5; }
+  .filter-btn.type-country.active { background: #2e7d32; border-color: #2e7d32; }
+  .filter-btn.type-company.active { background: #7b5ea7; border-color: #7b5ea7; }
+  .filter-btn.type-crypto.active { background: #b8860b; border-color: #b8860b; }
+
+  #graph-svg {
+    flex: 1;
+    width: 100%;
+    display: block;
+  }
+
+  /* Graph legend */
+  #graph-legend {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    background: rgba(250,249,246,0.95);
+    border: 1px solid #e0ddd8;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 0.7rem;
+    pointer-events: none;
+  }
+  #graph-legend .leg-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: #555;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.65rem;
+  }
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 3px;
+    color: #444;
+  }
+  .leg-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .leg-line {
+    width: 18px; height: 3px;
+    flex-shrink: 0;
+    border-radius: 2px;
+  }
+
+  /* Tooltip */
+  #tooltip {
+    position: fixed;
+    background: #fff;
+    border: 1.5px solid #e0ddd8;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.8rem;
+    max-width: 240px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 1000;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  #tooltip.visible { opacity: 1; }
+  #tooltip .tt-name {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #1a1a1a;
+    margin-bottom: 3px;
+  }
+  #tooltip .tt-type {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #888;
+    margin-bottom: 6px;
+  }
+  #tooltip .tt-facts {
+    color: #444;
+    line-height: 1.5;
+    margin-bottom: 6px;
+  }
+  #tooltip .tt-connections {
+    border-top: 1px solid #eee;
+    padding-top: 5px;
+    color: #666;
+    font-size: 0.75rem;
+  }
+  #tooltip .tt-conn-label { font-weight: 600; margin-bottom: 2px; }
+
+  /* ── Right Pane: Timeline ── */
+  #timeline-pane {
+    width: 25%;
+    min-width: 220px;
+    overflow-y: auto;
+    padding: 16px 14px 40px;
+    background: #faf9f6;
+    flex-shrink: 0;
+    align-self: stretch;
+  }
+
+  #timeline-pane h2 {
+    font-family: Georgia, serif;
+    font-size: 1rem;
+    color: #1a1a1a;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #e0ddd8;
+  }
+
+  .timeline-event {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 5px;
+    transition: background 0.15s;
+    align-items: flex-start;
+  }
+  .timeline-event:hover { background: #ede9e4; }
+  .timeline-event.highlighted { background: #fde8e8; }
+
+  .tl-date {
+    font-size: 0.68rem;
+    color: #888;
+    white-space: nowrap;
+    padding-top: 2px;
+    min-width: 68px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .tl-content {
+    flex: 1;
+  }
+
+  .tl-desc {
+    font-size: 0.78rem;
+    color: #333;
+    line-height: 1.4;
+    margin-bottom: 4px;
+  }
+
+  .tl-pill {
+    display: inline-block;
+    border-radius: 10px;
+    padding: 2px 7px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .tl-pill.money { background: #c0392b; }
+  .tl-pill.policy { background: #2980b9; }
+  .tl-pill.pardon { background: #8e44ad; }
+  .tl-pill.event { background: #555; }
+
+  /* SVG node/link styles */
+  .node circle {
+    stroke: #fff;
+    stroke-width: 2px;
+    cursor: pointer;
+    transition: filter 0.15s;
+  }
+  .node circle:hover {
+    filter: brightness(0.85);
+  }
+  .node.highlighted circle {
+    stroke: #c0392b;
+    stroke-width: 3px;
+    filter: drop-shadow(0 0 6px rgba(192,57,43,0.5));
+  }
+  .node.dimmed circle {
+    opacity: 0.25;
+  }
+  .node.dimmed text {
+    opacity: 0.25;
+  }
+  .node text {
+    font-size: 9px;
+    fill: #333;
+    font-family: system-ui, sans-serif;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .link {
+    fill: none;
+    opacity: 0.55;
+  }
+  .link.dimmed { opacity: 0.08; }
+  .link.highlighted { opacity: 1; stroke-width: 2.5px !important; }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #aaa; }
+
+  @media (max-width: 1100px) {
+    #main { flex-direction: column; height: auto; overflow: auto; }
+    #article-pane, #graph-pane, #timeline-pane { width: 100%; min-width: 0; }
+    #graph-pane { height: 500px; }
+    #main { height: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div id="title-bar">
+  <h1>The Trump Corruption Web</h1>
+  <span class="subtitle">Visualizing the connections behind the story</span>
+  <span class="source-link">Source: <a href="https://www.readtangle.com/the-everything-everywhere-all-at-once-corruption-story/" target="_blank">readtangle.com</a> · Isaac Saul · May 2026</span>
+</div>
+
+<div id="main">
+  <div id="article-pane">
+    <div id="article-content"></div>
+  </div>
+
+  <div id="graph-pane">
+    <div id="graph-controls">
+      <span class="label">Show:</span>
+      <button class="filter-btn active" data-type="all">All</button>
+      <button class="filter-btn type-people" data-type="people">People</button>
+      <button class="filter-btn type-country" data-type="country">Countries</button>
+      <button class="filter-btn type-company" data-type="company">Companies</button>
+      <button class="filter-btn type-crypto" data-type="crypto">Crypto</button>
+    </div>
+    <svg id="graph-svg"></svg>
+    <div id="graph-legend">
+      <div class="leg-title">Node Types</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#4a6fa5"></div>People</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#2e7d32"></div>Countries/Orgs</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#7b5ea7"></div>Companies</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#b8860b"></div>Crypto</div>
+      <div style="margin-top:6px;" class="leg-title">Edge Types</div>
+      <div class="leg-item"><div class="leg-line" style="background:#c0392b"></div>Money</div>
+      <div class="leg-item"><div class="leg-line" style="background:#2980b9"></div>Policy</div>
+      <div class="leg-item"><div class="leg-line" style="background:#8e44ad"></div>Pardon</div>
+      <div class="leg-item"><div class="leg-line" style="background:#95a5a6"></div>Relationship</div>
+    </div>
+  </div>
+
+  <div id="timeline-pane">
+    <h2>Key Events Timeline</h2>
+    <div id="timeline-list"></div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// ARTICLE TEXT (from tangle-article.md, frontmatter stripped)
+// ─────────────────────────────────────────────
+const ARTICLE_RAW = `## The everything, everywhere, all at once corruption story.
+
+My oldest brother has an incredible gift: He's capable of saying the most incendiary, inappropriate things at the perfect moment and somehow getting a laugh regardless of who he's in front of.
+
+I'm not quite sure how he does it. But I've watched him perfect this art since I was a kid. It used to be most apparent with my parents, who'd sometimes have trouble disciplining him because he could essentially shit-talk his way out of any situation and earn a laugh. As we got older, it felt like this talent elevated to a new tier, like he'd beaten the "mom is mad" boss and moved onto "can I get the priest to crack a smile in the middle of the funeral?"
+
+I've been thinking about this skill a lot recently. This innate ability some people have to do something in a particular way that disarms everyone around them, and then the way some people try to replicate that behavior in the exact same context, with the exact same approach, and get disastrous results (I think, often, about trying some of the jokes I've heard my brother make to my mom, knowing full well they would never quite land, though I can't say exactly why).
+
+Anyway, in April, The New York Times broke the story that President Donald Trump's daughter and son-in-law are negotiating a luxury hotel with Syrian billionaires who are simultaneously lobbying the president to lift economic sanctions on their country. I'll write that sentence again just in case it didn't land the first time: President Donald Trump's children are negotiating a luxury hotel with Syrian billionaires who are simultaneously lobbying the president to lift economic sanctions on their country.
+
+I can't explain why that story doesn't have quite the same punch as, "According to The New York Times, Hunter Biden is negotiating a Biden-branded luxury hotel with Syrian billionaires; those Syrian billionaires are also lobbying President Joe Biden to lift economic sanctions on their country." Yet I know that, for some reason, the real story we're living through right now — the one where Trump's kids are funneling money directly to their family fortune while the U.S. government hands out favors in return — just doesn't seem to get any traction with the public.
+
+I consider myself a pretty fair-minded guy whose politics are quite moderate. And I still believe the Hunter Biden story deserved as much attention as it got. I spent years following the laptop and gun charges story, and I found the details both alarming and unsavory. If you click the "Hunter Biden" tag on our website, you'll see more than 20 stories that involve the president's son from the four years of the Biden administration. We wrote about everything from the suppression of the laptop story to the Twitter files to the business deals Hunter tried to loop his dad into to his prosecution for gun possession, and I spent most of those four years demanding more answers than we were getting.
+
+I don't regret pursuing or publishing any of those stories. There was plenty of smoke, and Biden wrapped his time in office by abusing the power of the pardon to ensure there would never be real accountability if there was criminality. But I'm disheartened and frustrated now to see that right-wing writers, Trump voters, and Republican politicians who cheered me on when I was investigating potential Biden corruption are now just ignoring the comparably gargantuan scandals of (alleged) corruption we're witnessing now.
+
+On some level, I can understand the discrepancy: There's so much news, and so many allegations about Trump that it becomes easy to tune it all out (both for his supporters and critics). News fatigue is real, and when we consume the news we are often fed content from organizations and individuals that share our politics.
+
+But, to state it plainly: After reviewing the evidence of the first 15 months of President Trump's second term, I believe the president is profiting off the office and making foreign policy decisions based on business interests to a level we've never seen or even conceived of before, and apparently nothing is being done to stop it.
+
+I can't level that claim directly and unambiguously because we haven't really had the basic facts adjudicated, since Republicans in Congress have opted for complete and utter fealty to Trump in every manner imaginable. There is no oversight, or accountability, or even the slightest inclination to ask about these actions in the majority party. The Trump administration has also dismantled many of the federal watchdogs responsible for prosecuting fraud, grift and corruption, so few of its actions have been probed in any meaningful way.
+
+Instead of indictments, congressional investigations, or public hearings, the best we are left with is great reporting from journalists, the occasional leak from the administration, a right-wing writer here or there willing to say the real thing out loud, and then a whole lot of "Occam's razor" questions like, "Which is likelier, that the person who made a massive financial bet on oil prices 20 minutes before Trump announced a ceasefire knew about it or just got extraordinarily lucky?"
+
+During President Joe Biden's term, the Department of Justice could say, at least, that it had investigated the president's son. Republicans in Congress also conducted a yearslong investigation into the Hunter Biden business ties and how they might link back to the president. Here, though, we have nothing; every story I'm about to point to has not produced even a unified statement of concern from, say, a half dozen Republican senators worried about government corruption.
+
+Remember, Hunter's story was about drawing a $50,000/month salary while his dad was vice president and then allegedly trying to arrange some business ventures he might cut Joe Biden in on once he was out of office. Republicans' yearslong investigation never turned up any hard evidence of the latter, though there was enough smoke I still think the story was plausible.
+
+Today, we're talking about the president's children launching multi-billion dollar business ventures — several of them — while the president is in office, and then explicitly exchanging all manner of domestic policy victories, foreign policy concessions, and literal pardons in the construction of those deals. Trump himself has all but admitted this is happening. He told The New York Times that "nobody cared" when he tried to separate his family business from his administration during his first term, so he isn't even trying now.
+
+I have tracked these stories with one of my senior editors for the last year and a half. The list of things that have happened is so long and shocking when you see it all together that I'm not entirely sure how to present it. I've gone back and forth; maybe I should build a flow chart? What about a spreadsheet? Should this be a YouTube video, instead of a written piece? Will anyone actually read the entire thing? Can anyone actually process this level of self-dealing, corruption, and shadiness at once?
+
+Ultimately, I decided that the best I can do is try to write all these instances down in an engaging way that might grab your attention and wake us all up from whatever stupor we're in. So… here goes.
+
+### Let's start with the cryptocurrency.
+
+Perhaps the largest vehicle for Trump's self-dealing has been his foray into cryptocurrency. This is a complicated space that I will try to make as straightforward and simple as possible.
+
+In 2024, the Trump family launched a crypto company called World Liberty Financial. Trump is listed as a "co-founder emeritus." By December of 2025, they had profited roughly $1 billion from proceeds while holding $3 billion in unsold cryptocurrency tokens, amassing a fortune larger than their entire real estate portfolio. At the same time the president was pushing his family's new crypto venture, he was cutting crypto regulation, touting the potential of private digital currencies to help the U.S. economy, and promising to unleash the industry he and his family were simultaneously profiting from.
+
+But the president wasn't only directly making money in an industry he was deregulating; the Trumps benefitted through intermediaries, too. Last summer, World Liberty Financial bought a publicly listed firm and raised $750 million from investors to buy its own cryptocurrency, WLFI. The Wall Street Journal tepidly described this setup as an "unusually circular transaction with the same party as buyer and seller" that could net the Trump family an additional $500 million.
+
+Essentially, the Trump family launched a cryptocurrency firm while deregulating the crypto industry, then bought a separate firm that it used to buy its own cryptocurrency while also raising three quarters of a billion dollars from investors to buy that same cryptocurrency.
+
+Just days before he was inaugurated, Trump also launched a personal "memecoin" called $TRUMP. Memecoins are cryptocurrencies made about internet jokes, pop culture moments, or viral trends. They have no underlying value or technological purpose; the value of the coin is driven entirely by social hype. Trump created hype for his memecoin by launching it months after being elected and just three days before being inaugurated. He promoted $TRUMP on social media and, while president, even held a dinner for the top 220 holders of the coin at one of his golf resorts in Virginia. He held another one at Mar-a-Lago this past weekend. The initial coin offering released 200 million tokens of its billion-token supply to the public on the first day. The price skyrocketed 300% overnight and hit an all-time high of $74.27 on January 19, right before Trump's inauguration. $TRUMP has since cratered, losing 97% of its value (for context, if you had bought $1,000 at its peak, your $1,000 would now be worth about $30).
+
+Trump, naturally, profited. The exact figures are hard to pin, but The Financial Times estimated that the scheme netted him personally about $350 million, while Trump's holdings of the coin through a separate partnership could be worth billions more. It wasn't just the president, either; First Lady Melania Trump launched her own memecoin, which also skyrocketed in value before a massive sell-off that she profited from (what people in the industry call a "rug pull"). Most of the people who bought and held the coin based on the hype the Trumps created ended up losing most of their money, but the coin's creators got rich (or, in this case, richer).
+
+This cryptocurrency foray hasn't just been a vehicle for self-enrichment, but also a vehicle for quid pro quos. Perhaps the most obvious and overt involved Justin Sun, a crypto billionaire who was being investigated by the SEC for fraud. Sun, in the midst of his investigation, bought $75 million of WLFI — the World Liberty Financial coin — and then became an adviser at the company. Shortly after that investment, the SEC backed off its investigation and settled with him for $10 million, a small fraction of the expected penalties he was set to pay (on top of potential prison time). Of course, it's possible that the SEC, an organization now openly being influenced by the president, just happened to back off its investigation in the weeks following Sun's $75 million investment into Trump's crypto firm.
+
+It's also possible that the two events are related.
+
+The crypto story, though, hardly ended there. In late April, CBS reported that Sun was suing the Trump administration's World Liberty Financial, alleging fraud. That's right: Sun, whose initial case has since concluded, has now turned around and sued the Trump family, alleging that the president and his sons are illegally blocking him from selling his digital tokens that are worth as much as $1 billion. Sun also claims that World Liberty Financial tried to pressure him into investing in its stable coin, and that the company froze his tokens after he refused to commit more money to the business.
+
+It's hard to identify the villain.
+
+Sun's apparent quid pro quo to get out from under government oversight is just one example. Changpeng Zhao, the founder of Binance, was pardoned by President Trump shortly after Zhao helped boost WLFI's prominence by allowing the currency to be traded on the crypto exchange Binance, which Zhao started. After the pardon, Zhao became one of the Trumps' business partners, boosting the family's crypto empire while skating serious charges that he allowed money to flow to terrorists, cyber criminals, and child abusers on his platform.
+
+If that's not enough, more shocking news broke this week. According to The Wall Street Journal, World Liberty Financial inadvertently partnered with two men the U.S. government had sanctioned a month before for helping run a transnational criminal syndicate that had stolen billions of dollars from Americans through online scams. To repeat: Last fall, the Trump administration announced criminal charges against a transnational criminal syndicate for stealing billions of dollars from Americans in online scams. A month later, two of the men it sanctioned partnered with the Trump family's crypto company.
+
+The evidence of crypto investments from foreign nationals operating as de facto bribes doesn't end there. Consider the story of Sheikh Tahnoun bin Zayed Al Nahyan, the brother of the United Arab Emirates (UAE) president and one of the most powerful politicians in the Middle East (he's served as the UAE's national security advisor since 2016). He stewards an empire of wealth worth roughly $1.5 trillion, and a firm closely tied to him secretly signed a deal for a 49% stake in WLFI worth $500 million — including $187 million paid upfront to Trump family entities just days before Trump's inauguration. Shortly after Trump took office, the administration undid a national security block that would have prevented the UAE from getting up to 500,000 advanced Nvidia AI chips.
+
+Some right-wing writers, like National Review's Andrew McCarthy, have been brave enough to take this story head-on — but many have ignored it.
+
+Sometimes, the favors happen en masse. The crypto industry as a whole was a top donor to Trump's 2025 inauguration fund, and the SEC then dropped or paused over a dozen cases against crypto firms, or simply handed them huge access to government-directed crypto entities. Several of those cases, like Sun's, were tied directly to donations. Coinbase donated $1 million; its lawsuit was dropped. Ripple ($4.9 million) and Solana ($1 million) had their tokens added to the national Digital Asset Stockpile.
+
+I want to pause here to remind people that we spent all four years of the Biden administration talking about Hunter Biden's alleged $50,000 a month salary while working at an energy firm in Ukraine, and the possibility that he was setting up some business deals for his father after he left the vice presidency. Rep. Marjorie Taylor Greene (R-GA) introduced articles of impeachment alleging Biden "abused the power of the Office of the Vice President, enabling bribery and other high crimes and misdemeanors, by allowing his son to influence the domestic policy of a foreign nation and accept various benefits—including financial compensation—from foreign nationals in exchange for certain favors."
+
+Conversely, the final tally of investments from parties with conflicts of interest into crypto assets personally managed by the Trump family safely enters the range of billions of dollars — a scale of thousands of millions, in just one sector and in just over one year, while the president was actually in office.
+
+### It's not just cryptocurrency.
+
+Much of the self-dealing, appearance of corruption, and conflicts of interest have little or nothing to do with cryptocurrency. Jared Kushner, the president's son-in-law, is now representing the U.S. in the Middle East as a negotiator to end the Iran war, despite having no congressionally approved title or position in the administration. He also operates Affinity Partners, a private equity firm that received $2 billion from Saudi Arabia's sovereign wealth fund in 2022.
+
+One might expect that the war in Iran, whose end Kushner is attempting to negotiate, and whose future Saudi Arabia has a direct stake in, might dissuade him from pursuing these business interests. Instead, it's actually drawn him toward the opportunity. Here is The New York Times:
+
+> Jared Kushner, one of the U.S. government's chief negotiators in the Middle East, is trying to raise more money for his private equity firm from governments in the region.
+>
+> Mr. Kushner, President Trump's son-in-law, has spoken with potential investors in recent weeks about raising $5 billion or more for Affinity Partners, his investment firm, according to five people with knowledge of the talks who were not permitted to speak publicly about the discussions.
+
+In 2024, Kushner defended the investment from the Saudis, claimed it wasn't a conflict of interest, and demanded his critics "point to a single decision we made that wasn't in the interest of America." Here, I'll remind you that the Saudis are both investing in Kushner's firm and pushing the president to continue investing U.S. taxpayer dollars and U.S. soldiers in the war against Iran, their regional enemy. Trump, you'll notice, is doing just that.
+
+Again: Kushner has not been formally accused of any criminality. Congress is not even investigating these conflicts of interest. But are we to believe that the president's son-in-law is not considering, say, a $2 billion investment in his private fund while operating as a government representative in the Middle East? Are we supposed to think the president and his chief negotiator are not having their decision-making impacted, even marginally, by the Saudis' investments?
+
+This single conflict of interest would be a major scandal in any other administration. If none of the crypto self-enrichment and quid pro quos existed, or if this were the only financial complication at hand, it would still be grounds to question the integrity of the administration's foreign policy, and it would be worthy of months if not years of hearings and investigations. But it's really just the tip of the iceberg.
+
+The Saudis were also hosting their international golf tournament at Trump's Doral and Bedminster properties while Trump was approving a nearly $142 billion arms deal with Saudi Arabia, ignoring concerns from his own Pentagon about selling them F-35 fighter jets. Trump even named Saudi Arabia a major non-NATO ally. Even more, the Trump Organization is partnering with the Saudis on Trump Tower Jeddah and other Saudi real estate developments.
+
+Then there's Qatar, which offered Trump a $400 million luxury airplane to be used as Air Force One while simultaneously making investments in his crypto venture — all culminating in favorable U.S. arms sales worth $1.96 billion in March of 2026. Eight foreign governments have hosted or sponsored events at Trump properties in the first year of his second term.
+
+Trump's hotels also serve as a vehicle for profiting from diplomatic relations. Foreign government officials visited Trump properties 60 times during Trump's first year back in office and paid millions in direct payments to those properties. Trump International Hotel received approximately $3.7 million from foreign governments. Oh, and Trump also happened to select the Trump National Doral Miami hotel to host the December G20 summit later this year.
+
+All of this is material conflict of interest or outright corruption that has been documented through publicly disclosed deals, investigative reporting, FOIA requests, and more. But there are plenty of other concerns that we don't have clarity on. For instance, some traders have been making massive, seemingly irrational bets on Trump reversing course on major policy decisions just minutes before those reversals are made public. These people are trading on things like an announcement that tariffs would be paused or a ceasefire in Iran — with timing that only administration insiders could have anticipated.
+
+Even arguing about whether the president has committed any crimes or engaged in corruption or self-dealing is almost beside the point; my own thoughts don't really matter. More pressing is that the president lied to voters — both his supporters and his opponents. In January of 2025, Trump released an "ethics agreement" detailing how he'd handle his personal business interests while in the White House. The agreement itself is close to meaningless; it has no teeth, makes no promises to divest assets, and unlike the agreement from his first term, does not prohibit him from striking new deals abroad while president.
+
+Yet it did make a promise that the Trump Organization would not strike any deals directly with foreign governments apart from "ordinary course transactions." And still, even that tiny little narrow promise — it appears the Trumps broke it.
+
+Here, I'll interject with one more reminder: When Hillary Clinton was first lady, she endured a weekslong scandal over reports that she had once made nearly $100,000 from investing $1,000 in cattle futures — an investment she'd made a dozen years before Bill Clinton became president. By the time Trump ran for office in 2016, under the "drain the swamp" mantra of rooting out corruption by other politicians, he excoriated the Clintons for… taking money from Saudi Arabia and other Middle East monarchies. That money, which Trump criticized her for accepting, was going to the Clinton Foundation — a philanthropic fund run by the Clintons. The money Trump is taking now goes directly to private businesses he owns.
+
+### It's not just foreign entanglements, either.
+
+A lot of what I've written so far has involved the Trump administration simultaneously dictating foreign policy while also taking funds, in some form, from foreign governments, leaders, or wealthy foreign actors. Yet plenty of this is happening domestically, too.
+
+For instance: The Trump Organization launched Trump Mobile, a branded phone that costs $499 and an additional $47.45/month for the "47" plan. The Trump organization does not manufacture the phone or provide cell service (the phone itself has yet to be released, and the network will be operated by Liberty Mobile Wireless). Instead, Trump licenses his name to the deal and then promotes it using the presidential brand while he is in office — all at a cool profit.
+
+Wherever you look, there's another potential profit. Last spring, the Trump family opened an exclusive club in Washington called "Executive Branch" that charges $500,000 per membership. The parent company of Trump's social media platform, Truth Social, even launched as a publicly traded organization with his initials, DJT, as its ticker; Trump himself holds a huge stake in the company and the stock's value has fluctuated based solely on Trump's political fortunes. Shoot, the president's son, Eric Trump, went on Fox News and graciously received congratulations about his own company receiving a $24 million Pentagon contract.
+
+Just yesterday, while I was finishing up this story, The Financial Times reported that the Trump sons had taken a stake in the Kazakh mining company that just won a $1.6 billion contract from the Trump administration. Then, hours later, a Bloomberg story landed in my inbox about the U.S. Air Force agreeing to buy an undisclosed number of interceptor drones from a company backed by President Trump's sons. During a talk I did with college students at St. Olaf College in Minnesota this morning, one of the students asked me about the president's son Donald Trump Jr. investing in and advising the gambling and prediction market companies Kalshi and Polymarket. I didn't even know about it. I'd just spent the past week writing and researching claims of corruption against the Trump family, and I'm still discovering glaring new examples every day.
+
+You might be thinking: Where are the people who are supposed to be enforcing laws against this kind of self-dealing and corruption?
+
+Good question.
+
+More than a dozen Inspectors General have been fired since Trump took office. Those are the independent watchdogs responsible for rooting out fraud, waste, and corruption across the federal government. The DOJ has issued guidance paring back its Foreign Agents Registration Act enforcement, meaning malign foreign influence is being prosecuted at a much lower rate. Trump also suspended the anti-bribery enforcement law known as the Foreign Corrupt Practices Act for four months, then reinstated a narrower version of the law with approximately half of the previous bench of prosecutors to enforce it. He also rescinded Biden's executive branch ethics requirements on his first day in office; the administration essentially operates without published guidelines to point to for how the Trump family does business with foreign governments and entities.
+
+### All the other quid pro quos.
+
+While Trump's behavior amounts to obvious self-dealing or, in some cases, conflicts of interest, other investments he's received have shown a direct pattern of pay-to-play benefits — simple monetary quid pro quos.
+
+Trump and Vice President JD Vance lobbied Congress to exclude them from a ban on stock trading. Trump took roughly $50 million for his inauguration fund from organizations facing federal enforcement action, including Bank of America, Capital One, JPMorgan, and Toyota. Each of those companies was facing federal investigations that were either paused or frozen in the wake of the donations. Apple donated $1 million to the fund, then Trump exempted Apple products (manufactured in China) from tariffs — a decision that likely saved the company billions of dollars.
+
+Perhaps most explicitly, Jeff Bezos, owner of The Washington Post and founder of Amazon, agreed to finance a promotional film about Melania Trump's life that netted her an estimated $28 million. This, along with the Post's editorial board taking on a more conservative bent, appears to have yielded some results — now Trump is openly musing about rebooting The Apprentice on Amazon, with Don Jr. as the star.
+
+During Trump's first term, frustrated by the Post's negative coverage of him, he regularly targeted Bezos by pushing aides to increase U.S. postal shipping rates on Amazon. This time around, Trump and Bezos appear to be on good terms. The same is true of Qatar, which Trump once denounced as a terrorism sponsor yet now counts as an emerging ally.
+
+It's not just financial deals, either; Trump's pardons have all but declared it open season for corruption all across the country. The president has given special latitude to Republican members of Congress who have been convicted of serious crimes.
+
+Chris Collins, the first House member to endorse Trump in early 2016, was convicted of insider trading — a straightforward scheme where he sat on a corporate board and tipped off his son to dump shares before non-public news became public. Trump pardoned him. Duncan Hunter, another early Trump endorser, pleaded guilty to using campaign funds for personal expenses. Trump pardoned him. And, of course, there is George Santos, who brazenly lied about his own biographical information and committed wire fraud and identity theft; Trump commuted his sentence (and canceled remaining fines and restitution payments) after telling Newsmax he was open to the pardon because Santos was "100% for Trump."
+
+That's only a partial list for Trump's second term — if you go back to his first term, you could add in Steve Stockman, Rick Renzi, Robin Hayes, Duke Cunningham, and more. Consider this remarkable statistic: According to GovTrack's Legislator Misconduct Database, at the end of his first term, Trump had pardoned a majority of all Republican Congressmen convicted of felonies in the 21st century. These Congressmen — convicted of defrauding donors, taking bribes from the military industrial complex, and stealing money from charities — they are the swamp. Yet Trump gave them a pass.
+
+Those free passes go far beyond Republican members of Congress, too. Todd and Julie Chrisley, two reality TV stars convicted of defrauding banks for $36 million, were pardoned after their daughter spoke on stage at the RNC. Sheriff Scott Jenkins was pardoned before he began his 10-year sentence for bribery. Lawrence Duran, a Medicare executive convicted of a $205 million fraud scheme, was granted clemency. Jason Galanis, convicted of securities fraud and defrauding the Oglala Sioux National of $60 million, had his sentence commuted. Former Tennessee House Speaker Glen Casada and his chief of staff Cade Cothren were pardoned after their convictions for public corruption.
+
+The most egregious example is probably Trevor Milton, who donated $1.8 million to Trump's re-election fund heading into the 2024 race. Milton was found guilty of securities and wire fraud for lying to investors about nearly all aspects of his company's technology; Milton famously showed investors a video of a functional truck his company had developed that was actually rolling down a hill. After his conviction, he owed $676 million in restitution to the victims of his scheme. Trump's pardon wiped that restitution out. Milton's defense attorney is former Attorney General Pam Bondi's brother, and when asked about the pardon, Trump said he'd never heard of him until someone recommended his pardon, adding, "They say the thing that he did wrong was he was one of the first people that supported a gentleman named Donald Trump for president."
+
+The list goes on and on and on. Fraudsters and corrupt politicians all being let off the hook — all for no reason other than their support for Trump or connection to someone in his orbit. In some cases, as with Milton, Trump purports to have pardoned them without even knowing who they are — either a blatant lie or an admission of how recklessly he's wielding one of his most unchecked powers.
+
+This system has created an entire pardon economy, in which people close to Trump — including formerly pardoned people themselves like former Illinois Gov. Rod Blagojevich (D) — now charge exorbitant fees to secure a pardon from Trump. If you're a rich, corrupt executive or former Congressman who screwed over investors or donors and are about to go to jail, you just need a million dollars and the phone number of someone like Blagojevich, who then goes to the president and helps set you free. This is not an exaggeration; it's happening right now.
+
+### An indisputable portrait.
+
+Together, this story paints a picture that I find impossible to deny: Trump is swimming in self-dealing, corruption, and quid pro quos. His defenders will note that other presidents have profited from the office before; this is true. They may further posit that rules like the Emoluments Clause are rarely enforced; this is also true.
+
+But they can't or shouldn't deny that we've never seen anything like this. We've never seen the scale, the brazenness, or the volume of the self-enrichment, corruption, and betrayal of ethics. Trump is using the presidency to make himself exorbitantly rich, even when the strategies to do so cost his supporters hundreds of millions of dollars, eliminate restitution for victims of fraud, or could impact critical foreign policy decisions like whether or not to continue a new war (that is costing taxpayers billions). Rather than drain the swamp, as he promised, the president is pardoning and freeing the swampiest denizens of Washington, D.C. (and the country), and signaling to the rest of them that they can insider trade, take money from donors, and enjoy all manner of bribes and self-dealing so long as they keep supporting and paying the man in the White House.
+
+He appears to be running the most corrupt administration in American history.
+
+Worse yet, the evidence presented here is really just a look into only what we know has happened since January 20, 2025. Even with all my tracking, organizing, reporting, research and writing, I still can't capture it all. To give just one example that broke since I began writing this: Trump has promised for months on end that his new ballroom was going to be privately funded through donations. He solicited private donations to fund it (which were also vehicles for people to win the president's good graces) and collected that money. But then, just this week, the president announced that he'd also be asking Congress for $400 million to fund the ballroom. How does one quantify something like this? Corruption? Broken promises? Both? Something else?
+
+I think about all this and come back to my brother. Why is it, really, that his vulgar, dead-pan humor works so well when it lands so flat from others? Part of it is the trust — the goodwill he earns in other ways with me or his audience. Part of it is the brazenness — the risk he's taking, the discomfort and shock that makes the joke exciting and funny in a way that draws a laugh. These qualities feel analogous to Trump in some ways; he's earned and built a deep reservoir of trust with his supporters. The brazenness of his operation as a president is part of the Trump appeal.
+
+Yet the comparisons should really end there.
+
+The long-term effects of laughing at an inappropriate joke are much less important, and dangerous, than the downstream effects of accepting a president and federal government openly enriching themselves and their friends with no accountability.
+
+Perhaps the trust in President Trump and the fun of it all has led so many of his supporters to ignore what is happening right in front of our eyes. Maybe the firehose of stories has overwhelmed his opponents to the point they don't even know how to begin considering repercussions. But as we watch the president perpetrate a century of scandal in just 15 months, we're left looking around in bewilderment at the response. Will the members of Congress who wrung their hands over Hunter Biden do something now? Are we ready for a future where we've normalized this level of grift? Is this kind of behavior no longer disqualifying?
+
+As I sit staring at the blinking cursor in my "Trump corruption" Google doc, just waiting for the next tip to come in or the next story to ping across my feed, I can't help but wonder — are there enough of us left who actually care?`;
+
+// ─────────────────────────────────────────────
+// ENTITY TAG RULES
+// Each entry: { pattern (string or regex), entityId }
+// We process them in order, wrapping first occurrence per paragraph.
+// ─────────────────────────────────────────────
+const ENTITY_TAGS = [
+  { pattern: /World Liberty Financial/g, id: 'wlfi' },
+  { pattern: /\$TRUMP/g, id: 'trump_memecoin' },
+  { pattern: /TRUMP memecoin/g, id: 'trump_memecoin' },
+  { pattern: /Trump memecoin/g, id: 'trump_memecoin' },
+  { pattern: /Melania Trump/g, id: 'melania' },
+  { pattern: /Justin Sun/g, id: 'justin_sun' },
+  { pattern: /Sheikh Tahnoun bin Zayed Al Nahyan/g, id: 'sheikh_tahnoon' },
+  { pattern: /Sheikh Tahnoun/g, id: 'sheikh_tahnoon' },
+  { pattern: /Sheikh Tahnoon/g, id: 'sheikh_tahnoon' },
+  { pattern: /Changpeng Zhao/g, id: 'cz_zhao' },
+  { pattern: /Binance/g, id: 'cz_zhao' },
+  { pattern: /Jared Kushner/g, id: 'kushner' },
+  { pattern: /Affinity Partners/g, id: 'affinity_partners' },
+  { pattern: /Saudi Arabia/g, id: 'saudi_arabia' },
+  { pattern: /United Arab Emirates \(UAE\)/g, id: 'uae' },
+  { pattern: /United Arab Emirates/g, id: 'uae' },
+  { pattern: /\bUAE\b/g, id: 'uae' },
+  { pattern: /\bQatar\b/g, id: 'qatar' },
+  { pattern: /\bSyria\b/g, id: 'syria' },
+  { pattern: /Syrian/g, id: 'syria' },
+  { pattern: /Kazakhstan/g, id: 'kazakhstan' },
+  { pattern: /Kazakh/g, id: 'kazakhstan' },
+  { pattern: /Jeff Bezos/g, id: 'jeff_bezos' },
+  { pattern: /Trevor Milton/g, id: 'trevor_milton' },
+  { pattern: /Rod Blagojevich/g, id: 'rod_blagojevich' },
+  { pattern: /Pam Bondi/g, id: 'pam_bondi' },
+  { pattern: /Executive Branch/g, id: 'executive_branch' },
+  { pattern: /Trump Mobile/g, id: 'trump_mobile' },
+  { pattern: /Trump Organization/g, id: 'trump_org' },
+  { pattern: /\bDJT\b/g, id: 'djt' },
+  { pattern: /Truth Social/g, id: 'djt' },
+  { pattern: /Eric Trump/g, id: 'eric_trump' },
+  { pattern: /Donald Trump Jr\./g, id: 'trump_jr' },
+  { pattern: /Don Jr\./g, id: 'trump_jr' },
+  { pattern: /Trump Jr\./g, id: 'trump_jr' },
+  { pattern: /\bIvanka\b/g, id: 'ivanka' },
+  { pattern: /JD Vance/g, id: 'jd_vance' },
+];
+
+// Simple markdown-to-HTML parser
+function parseMarkdown(md) {
+  const lines = md.split('\n');
+  let html = '';
+  let inBlockquote = false;
+  let inParagraph = false;
+  let paraLines = [];
+
+  function flushParagraph() {
+    if (paraLines.length > 0) {
+      const text = paraLines.join(' ').trim();
+      if (text) {
+        if (inBlockquote) {
+          html += '<p>' + inlineFormat(text) + '</p>';
+        } else {
+          html += '<p>' + inlineFormat(text) + '</p>\n';
+        }
+      }
+      paraLines = [];
+    }
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // Headings
+    if (line.startsWith('## ')) {
+      flushParagraph();
+      if (inBlockquote) { html += '</blockquote>'; inBlockquote = false; }
+      html += '<h2>' + escapeHtml(line.slice(3)) + '</h2>\n';
+      continue;
+    }
+    if (line.startsWith('### ')) {
+      flushParagraph();
+      if (inBlockquote) { html += '</blockquote>'; inBlockquote = false; }
+      html += '<h3>' + escapeHtml(line.slice(4)) + '</h3>\n';
+      continue;
+    }
+
+    // Blockquote
+    if (line.startsWith('> ')) {
+      flushParagraph();
+      if (!inBlockquote) { html += '<blockquote>'; inBlockquote = true; }
+      paraLines.push(line.slice(2));
+      continue;
+    }
+    if (line.startsWith('>')) {
+      // empty blockquote line
+      if (inBlockquote) {
+        flushParagraph();
+      }
+      continue;
+    }
+
+    // Close blockquote on non-blockquote line
+    if (inBlockquote && !line.startsWith('>')) {
+      flushParagraph();
+      html += '</blockquote>\n';
+      inBlockquote = false;
+    }
+
+    // Empty line = paragraph break
+    if (line.trim() === '') {
+      flushParagraph();
+      continue;
+    }
+
+    paraLines.push(line);
+  }
+
+  flushParagraph();
+  if (inBlockquote) html += '</blockquote>\n';
+
+  return html;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function inlineFormat(text) {
+  // Bold
+  text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  // Italic
+  text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  // Links — strip them (just keep link text)
+  text = text.replace(/\[(.+?)\]\([^)]+\)/g, '$1');
+  return text;
+}
+
+// Inject entity spans into HTML — first occurrence per paragraph
+function injectEntitySpans(html) {
+  // Split into segments by paragraph/heading tags
+  return html.replace(/(<(?:p|h2|h3|blockquote)[^>]*>)([\s\S]*?)(<\/(?:p|h2|h3|blockquote)>)/g, function(match, open, content, close) {
+    const usedIds = new Set();
+    let result = content;
+    for (const { pattern, id } of ENTITY_TAGS) {
+      if (usedIds.has(id)) continue;
+      const newPattern = new RegExp(pattern.source, 'g');
+      let matched = false;
+      result = result.replace(newPattern, function(m) {
+        if (!matched) {
+          matched = true;
+          usedIds.add(id);
+          return `<span class="entity-ref" data-entity="${id}">${m}</span>`;
+        }
+        // Still wrap subsequent occurrences but don't mark as "first"
+        return `<span class="entity-ref" data-entity="${id}">${m}</span>`;
+      });
+    }
+    return open + result + close;
+  });
+}
+
+// Render article
+const articleHtml = injectEntitySpans(parseMarkdown(ARTICLE_RAW));
+document.getElementById('article-content').innerHTML = articleHtml;
+
+// ─────────────────────────────────────────────
+// GRAPH DATA
+// ─────────────────────────────────────────────
+const NODES = [
+  // People
+  { id: 'trump',        label: 'Donald Trump',       type: 'people',  desc: 'President of the United States',     importance: 10 },
+  { id: 'kushner',      label: 'Jared Kushner',       type: 'people',  desc: 'Trump son-in-law, Affinity Partners CEO', importance: 8 },
+  { id: 'ivanka',       label: 'Ivanka Trump',        type: 'people',  desc: 'Trump daughter',                    importance: 5 },
+  { id: 'trump_jr',     label: 'Donald Trump Jr.',    type: 'people',  desc: 'Trump son',                         importance: 6 },
+  { id: 'eric_trump',   label: 'Eric Trump',          type: 'people',  desc: 'Trump son, drone company backer',   importance: 5 },
+  { id: 'melania',      label: 'Melania Trump',       type: 'people',  desc: 'First Lady, MELANIA memecoin creator', importance: 5 },
+  { id: 'jd_vance',     label: 'JD Vance',            type: 'people',  desc: 'Vice President',                    importance: 4 },
+  { id: 'justin_sun',   label: 'Justin Sun',          type: 'people',  desc: 'Crypto billionaire, WLFI investor', importance: 7 },
+  { id: 'sheikh_tahnoon', label: 'Sheikh Tahnoon',    type: 'people',  desc: 'UAE national security advisor, WLFI investor', importance: 7 },
+  { id: 'cz_zhao',      label: 'Changpeng Zhao',      type: 'people',  desc: 'Binance founder, pardoned by Trump', importance: 6 },
+  { id: 'mbs',          label: 'MBS',                 type: 'people',  desc: 'Saudi Crown Prince Mohammed bin Salman', importance: 6 },
+  { id: 'jeff_bezos',   label: 'Jeff Bezos',          type: 'people',  desc: 'Amazon founder, Washington Post owner', importance: 6 },
+  { id: 'rod_blagojevich', label: 'Rod Blagojevich', type: 'people',  desc: 'Former IL Gov, pardon broker',       importance: 4 },
+  { id: 'pam_bondi',    label: 'Pam Bondi',           type: 'people',  desc: 'Former AG, Milton pardon connection', importance: 4 },
+  { id: 'trevor_milton', label: 'Trevor Milton',      type: 'people',  desc: 'Nikola founder, donated $1.8M → pardon', importance: 5 },
+  { id: 'apple_cook',   label: 'Tim Cook / Apple',    type: 'people',  desc: '$1M inauguration → tariff exemption', importance: 5 },
+  // Countries/Orgs
+  { id: 'saudi_arabia', label: 'Saudi Arabia',        type: 'country', desc: '$2B Kushner investment, $142B arms deal', importance: 8 },
+  { id: 'uae',          label: 'UAE',                 type: 'country', desc: 'Nvidia chips unblocked after $187M WLFI stake', importance: 7 },
+  { id: 'qatar',        label: 'Qatar',               type: 'country', desc: '$400M airplane offer + $1.96B arms deal', importance: 7 },
+  { id: 'syria',        label: 'Syria',               type: 'country', desc: 'Ivanka/Kushner hotel negotiations; sanctions lobbying', importance: 5 },
+  { id: 'kazakhstan',   label: 'Kazakhstan',          type: 'country', desc: 'Trump sons stake in $1.6B mining contract', importance: 4 },
+  { id: 'iran',         label: 'Iran',                type: 'country', desc: '$25B war cost to taxpayers',         importance: 5 },
+  // Companies
+  { id: 'trump_org',    label: 'Trump Org',           type: 'company', desc: 'Trump Organization, real estate + licensing', importance: 7 },
+  { id: 'affinity_partners', label: 'Affinity Partners', type: 'company', desc: 'Kushner PE firm, $2B from Saudi Arabia', importance: 6 },
+  { id: 'executive_branch', label: 'Executive Branch', type: 'company', desc: 'DC private club, $500K/membership',  importance: 5 },
+  { id: 'trump_mobile', label: 'Trump Mobile',        type: 'company', desc: 'Branded phone, $499 + $47.45/mo',     importance: 3 },
+  { id: 'djt',          label: 'Trump Media / DJT',   type: 'company', desc: 'Truth Social parent, publicly traded', importance: 5 },
+  { id: 'eric_drone_co', label: 'Trump Drone Co.',    type: 'company', desc: 'Eric Trump-backed drone company, $24M Pentagon contract', importance: 4 },
+  { id: 'kazakh_mining', label: 'Kazakh Mining Co.',  type: 'company', desc: 'Trump sons stake, $1.6B admin contract', importance: 4 },
+  { id: 'binance',      label: 'Binance',             type: 'company', desc: 'Crypto exchange, listed WLFI after CZ pardon', importance: 5 },
+  { id: 'kalshi_polymarket', label: 'Kalshi/Polymarket', type: 'company', desc: 'Prediction markets, Trump Jr. investor/advisor', importance: 4 },
+  { id: 'bezos_washington_post', label: 'Washington Post', type: 'company', desc: 'Bezos media property, coverage shift after Melania film deal', importance: 5 },
+  // Crypto
+  { id: 'wlfi',         label: 'World Liberty Financial', type: 'crypto', desc: 'Trump crypto venture, ~$1B profit, $3B unsold tokens', importance: 9 },
+  { id: 'trump_memecoin', label: 'TRUMP Memecoin',    type: 'crypto', desc: '$TRUMP, ~$350M Trump profit, cratered 97%', importance: 7 },
+  { id: 'melania_memecoin', label: 'MELANIA Memecoin', type: 'crypto', desc: 'Melania rug pull',                    importance: 4 },
+];
+
+const EDGES = [
+  { source: 'trump',      target: 'wlfi',           label: 'co-founder',                type: 'relationship' },
+  { source: 'trump',      target: 'trump_memecoin',  label: '~$350M profit',             type: 'money',        amount: 350000000 },
+  { source: 'trump',      target: 'trump_org',       label: 'owns',                      type: 'relationship' },
+  { source: 'trump',      target: 'executive_branch', label: '$500K/membership',          type: 'money',        amount: 500000 },
+  { source: 'melania',    target: 'melania_memecoin', label: 'rug pull profit',           type: 'money' },
+  { source: 'kushner',    target: 'affinity_partners', label: 'founder/CEO',             type: 'relationship' },
+  { source: 'kushner',    target: 'saudi_arabia',    label: 'raising $5B+',              type: 'money',        amount: 5000000000 },
+  { source: 'saudi_arabia', target: 'affinity_partners', label: '$2B investment (2022)', type: 'money',        amount: 2000000000 },
+  { source: 'saudi_arabia', target: 'trump_org',     label: 'golf events + Tower Jeddah', type: 'money' },
+  { source: 'saudi_arabia', target: 'trump',         label: '$142B arms deal approved',  type: 'policy',       amount: 142000000000 },
+  { source: 'justin_sun', target: 'wlfi',            label: '$75M investment',           type: 'money',        amount: 75000000 },
+  { source: 'justin_sun', target: 'trump',           label: 'SEC case dropped → $10M settlement', type: 'policy' },
+  { source: 'sheikh_tahnoon', target: 'wlfi',        label: '$500M stake / $187M upfront', type: 'money',      amount: 500000000 },
+  { source: 'sheikh_tahnoon', target: 'uae',         label: 'national security advisor', type: 'relationship' },
+  { source: 'uae',        target: 'trump',           label: 'Nvidia chips unblocked',    type: 'policy' },
+  { source: 'qatar',      target: 'trump',           label: '$400M airplane offer',       type: 'money',        amount: 400000000 },
+  { source: 'qatar',      target: 'trump',           label: '$1.96B arms deal',          type: 'policy',       amount: 1960000000 },
+  { source: 'cz_zhao',    target: 'wlfi',            label: 'boosted on Binance',         type: 'relationship' },
+  { source: 'cz_zhao',    target: 'trump',           label: 'pardoned',                  type: 'pardon' },
+  { source: 'trump',      target: 'cz_zhao',         label: 'business partner after pardon', type: 'relationship' },
+  { source: 'binance',    target: 'wlfi',            label: 'listing / promotion',        type: 'relationship' },
+  { source: 'trevor_milton', target: 'trump',        label: '$1.8M donation → pardon, $676M restitution wiped', type: 'money', amount: 1800000 },
+  { source: 'jeff_bezos', target: 'melania',         label: '$28M film financing',        type: 'money',        amount: 28000000 },
+  { source: 'bezos_washington_post', target: 'trump', label: 'favorable coverage shift', type: 'relationship' },
+  { source: 'trump',      target: 'trump_jr',        label: 'family',                    type: 'relationship' },
+  { source: 'trump_jr',   target: 'kazakh_mining',   label: 'stake',                     type: 'money' },
+  { source: 'trump_jr',   target: 'kalshi_polymarket', label: 'advisor/investor',         type: 'relationship' },
+  { source: 'kazakh_mining', target: 'trump',        label: '$1.6B contract from admin', type: 'money',        amount: 1600000000 },
+  { source: 'eric_trump', target: 'trump_org',       label: 'runs',                      type: 'relationship' },
+  { source: 'eric_trump', target: 'eric_drone_co',   label: 'backs',                     type: 'money' },
+  { source: 'eric_drone_co', target: 'trump',        label: '$24M Pentagon contract',     type: 'money',        amount: 24000000 },
+  { source: 'wlfi',       target: 'trump',           label: '~$1B profits',              type: 'money',        amount: 1000000000 },
+  { source: 'apple_cook', target: 'trump',           label: '$1M inauguration → tariff exemption', type: 'money', amount: 1000000 },
+  { source: 'rod_blagojevich', target: 'trump',      label: 'pardon broker',             type: 'relationship' },
+  { source: 'pam_bondi',  target: 'trump',           label: 'AG / Milton pardon connection', type: 'relationship' },
+  { source: 'ivanka',     target: 'syria',           label: 'luxury hotel negotiations', type: 'money' },
+  { source: 'syria',      target: 'trump',           label: 'sanctions lifting lobbied', type: 'policy' },
+  { source: 'trump',      target: 'iran',            label: '$25B war cost ongoing',      type: 'policy',       amount: 25000000000 },
+  { source: 'trump',      target: 'melania',         label: 'family',                    type: 'relationship' },
+  { source: 'trump',      target: 'ivanka',          label: 'family',                    type: 'relationship' },
+  { source: 'trump',      target: 'eric_trump',      label: 'family',                    type: 'relationship' },
+  { source: 'jeff_bezos', target: 'bezos_washington_post', label: 'owns',               type: 'relationship' },
+  { source: 'mbs',        target: 'saudi_arabia',    label: 'Crown Prince',              type: 'relationship' },
+];
+
+// ─────────────────────────────────────────────
+// TIMELINE DATA
+// ─────────────────────────────────────────────
+const TIMELINE_EVENTS = [
+  { date: '2024',        desc: 'World Liberty Financial launched', type: 'money', amount: null, entities: ['wlfi', 'trump'] },
+  { date: 'Jan 19, 2025', desc: '$TRUMP memecoin launched, peaks at $74.27, ~$350M Trump profit', type: 'money', amount: 350000000, entities: ['trump_memecoin', 'trump'] },
+  { date: 'Jan 20, 2025', desc: 'Inauguration — $50M from companies under federal investigation', type: 'money', amount: 50000000, entities: ['trump'] },
+  { date: 'Jan 20, 2025', desc: 'Biden ethics EO rescinded', type: 'event', amount: null, entities: ['trump'] },
+  { date: 'Jan 2025',    desc: '12+ Inspectors General fired', type: 'event', amount: null, entities: ['trump'] },
+  { date: 'Jan 2025',    desc: '$187M upfront from Sheikh Tahnoon to Trump entities', type: 'money', amount: 187000000, entities: ['sheikh_tahnoon', 'wlfi', 'trump'] },
+  { date: 'Feb 2025',    desc: 'UAE gets 500K Nvidia AI chips (national security block lifted)', type: 'policy', amount: null, entities: ['uae', 'trump', 'sheikh_tahnoon'] },
+  { date: 'Feb 2025',    desc: 'FCPA suspended', type: 'event', amount: null, entities: ['trump'] },
+  { date: 'Mar 2025',    desc: 'SEC drops/pauses 12+ crypto cases', type: 'policy', amount: null, entities: ['trump', 'wlfi', 'justin_sun'] },
+  { date: 'Mar 2025',    desc: 'CZ Zhao pardoned', type: 'pardon', amount: null, entities: ['cz_zhao', 'trump', 'binance'] },
+  { date: 'Mar 2025',    desc: 'Qatar $1.96B arms deal', type: 'policy', amount: 1960000000, entities: ['qatar', 'trump'] },
+  { date: 'Apr 2025',    desc: 'Executive Branch club opens ($500K/membership)', type: 'money', amount: 500000, entities: ['executive_branch', 'trump'] },
+  { date: 'May 2025',    desc: 'Saudi Arabia named major non-NATO ally', type: 'policy', amount: null, entities: ['saudi_arabia', 'trump'] },
+  { date: 'May 2025',    desc: '$142B Saudi arms deal', type: 'money', amount: 142000000000, entities: ['saudi_arabia', 'trump'] },
+  { date: 'Jun 2025',    desc: 'FCPA reinstated (narrower, half the prosecutors)', type: 'event', amount: null, entities: ['trump'] },
+  { date: 'Dec 2025',    desc: 'WLFI holds $3B in unsold tokens, ~$1B profits', type: 'money', amount: 1000000000, entities: ['wlfi', 'trump'] },
+  { date: 'Feb 2026',    desc: 'Sheikh Tahnoon $500M WLFI stake reported', type: 'money', amount: 500000000, entities: ['sheikh_tahnoon', 'wlfi'] },
+  { date: 'Mar 2026',    desc: 'Jared Kushner raising $5B+ from Middle East govts', type: 'money', amount: 5000000000, entities: ['kushner', 'saudi_arabia', 'affinity_partners'] },
+  { date: 'Apr 2026',    desc: 'NYT breaks Syria hotel story (Ivanka/Kushner)', type: 'event', amount: null, entities: ['ivanka', 'kushner', 'syria'] },
+  { date: 'Apr 2026',    desc: 'Trump sons stake in $1.6B Kazakh mining contract', type: 'money', amount: 1600000000, entities: ['trump_jr', 'kazakh_mining', 'kazakhstan'] },
+  { date: 'Apr 2026',    desc: 'Air Force buys drones from Trump sons\' company', type: 'money', amount: 24000000, entities: ['eric_trump', 'eric_drone_co'] },
+  { date: 'Apr 2026',    desc: 'Qatar $400M airplane offer reported', type: 'money', amount: 400000000, entities: ['qatar', 'trump'] },
+  { date: 'Apr 2026',    desc: 'Justin Sun sues WLFI alleging fraud', type: 'event', amount: null, entities: ['justin_sun', 'wlfi'] },
+  { date: 'Apr 2026',    desc: 'Eric Trump\'s $24M Pentagon contract revealed', type: 'money', amount: 24000000, entities: ['eric_trump', 'eric_drone_co'] },
+  { date: 'May 2026',    desc: 'Article published (Isaac Saul / Tangle)', type: 'event', amount: null, entities: [] },
+];
+
+// ─────────────────────────────────────────────
+// NODE COLOR / EDGE COLOR MAPS
+// ─────────────────────────────────────────────
+const NODE_COLORS = {
+  people: '#4a6fa5',
+  country: '#2e7d32',
+  company: '#7b5ea7',
+  crypto: '#b8860b',
+};
+const EDGE_COLORS = {
+  money: '#c0392b',
+  policy: '#2980b9',
+  pardon: '#8e44ad',
+  relationship: '#95a5a6',
+  conflict: '#e67e22',
+};
+
+// Compute connection counts for node sizing
+const connCount = {};
+NODES.forEach(n => { connCount[n.id] = 0; });
+EDGES.forEach(e => {
+  connCount[e.source] = (connCount[e.source] || 0) + 1;
+  connCount[e.target] = (connCount[e.target] || 0) + 1;
+});
+const maxConn = Math.max(...Object.values(connCount));
+function nodeRadius(id) {
+  const c = connCount[id] || 1;
+  return 8 + (c / maxConn) * 16;
+}
+
+// Edge width from amount
+const logScale = d3.scaleLog().domain([100000, 142000000000]).range([1, 6]).clamp(true);
+function edgeWidth(edge) {
+  if (!edge.amount) return 1.5;
+  return logScale(edge.amount);
+}
+
+// ─────────────────────────────────────────────
+// D3 FORCE GRAPH (deferred until layout is ready)
+// ─────────────────────────────────────────────
+requestAnimationFrame(function initGraph() {
+const svg = d3.select('#graph-svg');
+const container = document.getElementById('graph-pane');
+
+function getGraphDimensions() {
+  const ctrlHeight = document.getElementById('graph-controls').offsetHeight || 50;
+  return {
+    width: container.clientWidth || container.getBoundingClientRect().width || 500,
+    height: (container.clientHeight || container.getBoundingClientRect().height || 600) - ctrlHeight
+  };
+}
+
+let { width, height } = getGraphDimensions();
+
+svg.attr('width', width).attr('height', height);
+
+// Define arrowhead markers
+const defs = svg.append('defs');
+['money', 'policy', 'pardon', 'relationship'].forEach(type => {
+  defs.append('marker')
+    .attr('id', `arrow-${type}`)
+    .attr('viewBox', '0 -4 8 8')
+    .attr('refX', 10)
+    .attr('refY', 0)
+    .attr('markerWidth', 6)
+    .attr('markerHeight', 6)
+    .attr('orient', 'auto')
+    .append('path')
+    .attr('d', 'M0,-4L8,0L0,4')
+    .attr('fill', EDGE_COLORS[type])
+    .attr('opacity', 0.7);
+});
+
+const g = svg.append('g');
+
+// Zoom behavior
+const zoom = d3.zoom()
+  .scaleExtent([0.3, 3])
+  .on('zoom', e => g.attr('transform', e.transform));
+svg.call(zoom);
+
+// Build simulation nodes/links (copy to avoid mutation)
+let simNodes = NODES.map(n => ({ ...n }));
+let simLinks = EDGES.map(e => ({ ...e }));
+
+const simulation = d3.forceSimulation(simNodes)
+  .force('link', d3.forceLink(simLinks).id(d => d.id).distance(d => {
+    // Shorter distances for family relationships
+    if (d.type === 'relationship') return 80;
+    return 120;
+  }).strength(0.5))
+  .force('charge', d3.forceManyBody().strength(d => -300 - nodeRadius(d.id) * 10))
+  .force('center', d3.forceCenter(width / 2, height / 2))
+  .force('collide', d3.forceCollide(d => nodeRadius(d.id) + 6));
+
+// Draw links
+const linkGroup = g.append('g').attr('class', 'links');
+let linkEls = linkGroup.selectAll('line.link')
+  .data(simLinks)
+  .enter().append('line')
+  .attr('class', 'link')
+  .attr('stroke', d => EDGE_COLORS[d.type] || '#aaa')
+  .attr('stroke-width', d => edgeWidth(d))
+  .attr('marker-end', d => `url(#arrow-${d.type})`);
+
+// Draw nodes
+const nodeGroup = g.append('g').attr('class', 'nodes');
+let nodeEls = nodeGroup.selectAll('g.node')
+  .data(simNodes)
+  .enter().append('g')
+  .attr('class', 'node')
+  .attr('data-id', d => d.id)
+  .call(d3.drag()
+    .on('start', dragStarted)
+    .on('drag', dragged)
+    .on('end', dragEnded))
+  .on('click', nodeClicked)
+  .on('mouseover', nodeMouseOver)
+  .on('mouseout', nodeMouseOut);
+
+nodeEls.append('circle')
+  .attr('r', d => nodeRadius(d.id))
+  .attr('fill', d => NODE_COLORS[d.type] || '#888');
+
+nodeEls.append('text')
+  .attr('dy', d => nodeRadius(d.id) + 10)
+  .attr('text-anchor', 'middle')
+  .text(d => d.label);
+
+simulation.on('tick', () => {
+  linkEls
+    .attr('x1', d => d.source.x)
+    .attr('y1', d => d.source.y)
+    .attr('x2', d => {
+      const r = nodeRadius(d.target.id);
+      const dx = d.target.x - d.source.x;
+      const dy = d.target.y - d.source.y;
+      const dist = Math.sqrt(dx*dx + dy*dy) || 1;
+      return d.target.x - (dx / dist) * (r + 8);
+    })
+    .attr('y2', d => {
+      const r = nodeRadius(d.target.id);
+      const dx = d.target.x - d.source.x;
+      const dy = d.target.y - d.source.y;
+      const dist = Math.sqrt(dx*dx + dy*dy) || 1;
+      return d.target.y - (dy / dist) * (r + 8);
+    });
+
+  nodeEls.attr('transform', d => `translate(${d.x},${d.y})`);
+});
+
+function dragStarted(event, d) {
+  if (!event.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x; d.fy = d.y;
+}
+function dragged(event, d) {
+  d.fx = event.x; d.fy = event.y;
+}
+function dragEnded(event, d) {
+  if (!event.active) simulation.alphaTarget(0);
+  d.fx = null; d.fy = null;
+}
+
+// ── Filter buttons ──
+let activeFilter = 'all';
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.type;
+    applyFilter(activeFilter);
+  });
+});
+
+function applyFilter(type) {
+  nodeEls.each(function(d) {
+    const show = type === 'all' || d.type === type;
+    d3.select(this).classed('dimmed', !show);
+  });
+  linkEls.each(function(d) {
+    const sourceNode = simNodes.find(n => n.id === (d.source.id || d.source));
+    const targetNode = simNodes.find(n => n.id === (d.target.id || d.target));
+    const show = type === 'all' || (sourceNode && sourceNode.type === type) || (targetNode && targetNode.type === type);
+    d3.select(this).classed('dimmed', !show);
+  });
+}
+
+// ── Tooltip ──
+const tooltip = document.getElementById('tooltip');
+
+function nodeMouseOver(event, d) {
+  const connections = EDGES.filter(e =>
+    (e.source === d.id || e.source.id === d.id ||
+     e.target === d.id || e.target.id === d.id)
+  );
+  const connLabels = connections.slice(0, 5).map(e => {
+    const otherId = (e.source === d.id || e.source.id === d.id)
+      ? (e.target.id || e.target) : (e.source.id || e.source);
+    const other = NODES.find(n => n.id === otherId);
+    return `<span style="color:${EDGE_COLORS[e.type]}">${e.label}</span> → ${other ? other.label : otherId}`;
+  }).join('<br>');
+
+  const totalAmount = connections
+    .filter(e => e.amount)
+    .reduce((s, e) => s + e.amount, 0);
+
+  tooltip.innerHTML = `
+    <div class="tt-name">${d.label}</div>
+    <div class="tt-type">${d.type}</div>
+    <div class="tt-facts">${d.desc}${totalAmount ? `<br><strong>Total $: ${formatMoney(totalAmount)}</strong>` : ''}</div>
+    <div class="tt-connections">
+      <div class="tt-conn-label">Connections (${connections.length}):</div>
+      ${connLabels}
+      ${connections.length > 5 ? `<em>+${connections.length - 5} more</em>` : ''}
+    </div>`;
+  tooltip.classList.add('visible');
+  moveTooltip(event);
+}
+
+function nodeMouseOut() {
+  tooltip.classList.remove('visible');
+}
+
+svg.on('mousemove', moveTooltip);
+
+function moveTooltip(event) {
+  if (!tooltip.classList.contains('visible')) return;
+  const x = event.clientX + 14;
+  const y = event.clientY - 10;
+  const tw = tooltip.offsetWidth;
+  const ww = window.innerWidth;
+  tooltip.style.left = (x + tw > ww - 10 ? x - tw - 28 : x) + 'px';
+  tooltip.style.top = Math.max(10, y) + 'px';
+}
+
+function formatMoney(n) {
+  if (n >= 1e9) return '$' + (n / 1e9).toFixed(1) + 'B';
+  if (n >= 1e6) return '$' + (n / 1e6).toFixed(0) + 'M';
+  if (n >= 1e3) return '$' + (n / 1e3).toFixed(0) + 'K';
+  return '$' + n;
+}
+
+// ── Node click → scroll article ──
+function nodeClicked(event, d) {
+  event.stopPropagation();
+  highlightNodeInGraph(d.id);
+  scrollArticleToEntity(d.id);
+}
+
+function highlightNodeInGraph(entityId, pulse = false) {
+  nodeEls.classed('highlighted', n => n.id === entityId);
+  linkEls.classed('highlighted', e =>
+    (e.source.id || e.source) === entityId ||
+    (e.target.id || e.target) === entityId
+  );
+  if (pulse) {
+    setTimeout(() => {
+      nodeEls.classed('highlighted', false);
+      linkEls.classed('highlighted', false);
+    }, 3000);
+  }
+}
+
+function scrollArticleToEntity(entityId) {
+  const spans = document.querySelectorAll(`.entity-ref[data-entity="${entityId}"]`);
+  if (spans.length === 0) return;
+
+  // Remove previous highlights
+  document.querySelectorAll('.entity-ref.highlighted').forEach(s => s.classList.remove('highlighted'));
+  // Add highlight to all spans
+  spans.forEach(s => {
+    s.classList.add('highlighted');
+    s.classList.add('pulse-highlight');
+    setTimeout(() => s.classList.remove('pulse-highlight'), 2000);
+  });
+  // Scroll to first
+  spans[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => {
+    spans.forEach(s => s.classList.remove('highlighted'));
+  }, 4000);
+}
+
+// ── Scroll article → highlight node (IntersectionObserver) ──
+const articlePane = document.getElementById('article-pane');
+const observedEntities = new Set();
+let scrollHighlightTimeout = null;
+
+const entityObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const entityId = entry.target.dataset.entity;
+      if (entityId && !observedEntities.has(entityId)) {
+        // Debounce rapid scrolling
+        if (scrollHighlightTimeout) clearTimeout(scrollHighlightTimeout);
+        scrollHighlightTimeout = setTimeout(() => {
+          nodeEls.classed('highlighted', n => n.id === entityId);
+          linkEls.classed('highlighted', e =>
+            (e.source.id || e.source) === entityId ||
+            (e.target.id || e.target) === entityId
+          );
+          setTimeout(() => {
+            nodeEls.classed('highlighted', false);
+            linkEls.classed('highlighted', false);
+          }, 2500);
+        }, 150);
+      }
+    }
+  });
+}, {
+  root: articlePane,
+  threshold: 0.5,
+  rootMargin: '0px 0px -30% 0px'
+});
+
+// Observe entity spans (sample one per entity to avoid noise)
+const seenEntities = new Set();
+document.querySelectorAll('.entity-ref').forEach(span => {
+  const id = span.dataset.entity;
+  if (!seenEntities.has(id)) {
+    seenEntities.add(id);
+    entityObserver.observe(span);
+  }
+});
+
+// ─────────────────────────────────────────────
+// TIMELINE
+// ─────────────────────────────────────────────
+const maxAmount = Math.max(...TIMELINE_EVENTS.filter(e => e.amount).map(e => e.amount));
+const tlLogScale = d3.scaleLog().domain([500000, maxAmount]).range([30, 110]).clamp(true);
+
+const tlList = document.getElementById('timeline-list');
+TIMELINE_EVENTS.forEach((ev, i) => {
+  const div = document.createElement('div');
+  div.className = 'timeline-event';
+  div.dataset.index = i;
+
+  const pillColor = { money: 'money', policy: 'policy', pardon: 'pardon', event: 'event' }[ev.type] || 'event';
+  const pillText = ev.amount ? formatMoney(ev.amount) : ev.type.toUpperCase();
+  const pillWidth = ev.amount ? tlLogScale(ev.amount) + 'px' : 'auto';
+
+  div.innerHTML = `
+    <div class="tl-date">${ev.date}</div>
+    <div class="tl-content">
+      <div class="tl-desc">${ev.desc}</div>
+      <span class="tl-pill ${pillColor}" style="min-width:${pillWidth}">${pillText}</span>
+    </div>`;
+
+  div.addEventListener('click', () => {
+    // Highlight timeline event
+    document.querySelectorAll('.timeline-event').forEach(e => e.classList.remove('highlighted'));
+    div.classList.add('highlighted');
+    setTimeout(() => div.classList.remove('highlighted'), 3000);
+
+    // Highlight all related nodes
+    if (ev.entities && ev.entities.length > 0) {
+      nodeEls.classed('highlighted', n => ev.entities.includes(n.id));
+      linkEls.classed('highlighted', e =>
+        ev.entities.includes(e.source.id || e.source) &&
+        ev.entities.includes(e.target.id || e.target)
+      );
+      setTimeout(() => {
+        nodeEls.classed('highlighted', false);
+        linkEls.classed('highlighted', false);
+      }, 3500);
+
+      // Scroll article to first entity
+      if (ev.entities[0]) scrollArticleToEntity(ev.entities[0]);
+    }
+  });
+
+  tlList.appendChild(div);
+});
+
+// ─────────────────────────────────────────────
+// RESIZE HANDLER
+// ─────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  width = container.clientWidth;
+  const ctrlHeight = document.getElementById('graph-controls').offsetHeight;
+  height = container.clientHeight - ctrlHeight;
+  svg.attr('width', width).attr('height', height);
+  simulation.force('center', d3.forceCenter(width / 2, height / 2));
+  simulation.alpha(0.2).restart();
+});
+
+// Click on svg background to clear highlights
+svg.on('click', function(event) {
+  if (event.target === this || event.target.tagName === 'svg') {
+    nodeEls.classed('highlighted', false);
+    linkEls.classed('highlighted', false);
+    document.querySelectorAll('.entity-ref.highlighted').forEach(s => s.classList.remove('highlighted'));
+  }
+});
+
+// Entity span click → highlight node
+document.getElementById('article-content').addEventListener('click', function(e) {
+  const span = e.target.closest('.entity-ref');
+  if (span) {
+    const entityId = span.dataset.entity;
+    highlightNodeInGraph(entityId, true);
+    // Pan to node in graph
+    const node = simNodes.find(n => n.id === entityId);
+    if (node && node.x != null) {
+      const scale = 1.2;
+      const tx = width / 2 - scale * node.x;
+      const ty = height / 2 - scale * node.y;
+      svg.transition().duration(600).call(
+        zoom.transform,
+        d3.zoomIdentity.translate(tx, ty).scale(scale)
+      );
+    }
+  }
+});
+}); // end requestAnimationFrame
+</script>
+</body>
+</html>
